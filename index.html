@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PayClass | Pembayaran Uang Kas Kelas</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+:root{
+  --primary:#4f46e5;
+  --secondary:#22c55e;
+  --card:#ffffff;
+  --text:#1e293b;
+  --muted:#64748b;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-family:"Segoe UI",system-ui;
+  background:linear-gradient(135deg,#6366f1,#3b82f6);
+}
+.container{
+  width:420px;
+  background:var(--card);
+  padding:28px;
+  border-radius:16px;
+  box-shadow:0 20px 40px rgba(0,0,0,.15);
+}
+h2{text-align:center;color:var(--primary)}
+label{display:block;margin-top:14px;font-size:13px;color:var(--muted)}
+input,select{
+  width:100%;margin-top:6px;padding:11px;
+  border-radius:10px;border:1px solid #cbd5f5
+}
+button{
+  width:100%;margin-top:20px;padding:12px;
+  border-radius:12px;border:none;
+  font-size:15px;font-weight:600;
+  color:#fff;cursor:pointer;
+  background:linear-gradient(135deg,#4f46e5,#6366f1)
+}
+table{
+  width:100%;margin-top:20px;
+  border-collapse:collapse;font-size:12px
+}
+th,td{
+  padding:8px;border-bottom:1px solid #e2e8f0;
+  text-align:center
+}
+th{background:#f8fafc;color:var(--muted)}
+.btn-report{
+  background:linear-gradient(135deg,#22c55e,#16a34a);
+  margin-top:10px
+}
+.summary{
+  margin-top:15px;
+  background:#eef2ff;
+  padding:12px;
+  border-radius:12px;
+  font-size:13px;
+}
+#qrisBox{
+  display:none;
+  margin-top:20px;
+  text-align:center;
+}
+#qrisBox img{
+  width:220px;
+  border-radius:12px;
+  box-shadow:0 10px 20px rgba(0,0,0,.15);
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+<h2>PayClass</h2>
+
+<label>Nama Siswa</label>
+<input id="nama">
+
+<label>Nomor WhatsApp</label>
+<input id="wa" placeholder="628xxxxxxxxxx">
+
+<label>Keterangan</label>
+<input id="produk">
+
+<label>Jumlah Pembayaran</label>
+<input id="total" type="number">
+
+<label>Metode Pembayaran</label>
+<select id="metode" onchange="cekMetode()">
+  <option value="">-- Pilih Metode --</option>
+  <option>Tunai</option>
+  <option>Transfer</option>
+  <option>QRIS</option>
+</select>
+
+<div id="qrisBox">
+  <p><b>Scan QRIS di bawah ini</b></p>
+  <img src="qris.png" alt="QRIS">
+  <p style="font-size:12px;color:#64748b">
+    Setelah pembayaran berhasil, klik tombol di bawah
+  </p>
+</div>
+
+<button onclick="prosesPembayaran()">Saya Sudah Bayar</button>
+
+<div class="summary" id="rekap"></div>
+
+<table id="laporan">
+<thead>
+<tr>
+<th>No</th><th>Nama</th><th>Ket</th><th>Jumlah</th><th>Metode</th><th>Waktu</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<button class="btn-report" onclick="window.print()">Cetak</button>
+<button class="btn-report" onclick="downloadPDF()">PDF</button>
+</div>
+
+<script>
+let data = JSON.parse(localStorage.getItem("payclass")) || [];
+
+function cekMetode(){
+  qrisBox.style.display = metodeEl.value==="QRIS" ? "block" : "none";
+}
+
+function prosesPembayaran(){
+  const nama=namaEl.value.trim();
+  const wa=waEl.value.trim();
+  const produk=produkEl.value.trim();
+  const total=Number(totalEl.value);
+  const metode=metodeEl.value;
+
+  if(!nama||!wa||!produk||!total||!metode){
+    alert("Lengkapi semua data");
+    return;
+  }
+
+  const waktu=new Date();
+  data.push({nama,wa,produk,total,metode,tanggal:waktu});
+  localStorage.setItem("payclass",JSON.stringify(data));
+  render();
+
+  const pesan=encodeURIComponent(
+`PEMBAYARAN KAS KELAS ✅
+Nama: ${nama}
+Keterangan: ${produk}
+Jumlah: Rp ${total.toLocaleString()}
+Metode: ${metode}
+Waktu: ${waktu.toLocaleString()}
+
+Terima kasih 🙏`
+  );
+  window.open(`https://wa.me/${wa}?text=${pesan}`);
+
+  namaEl.value=waEl.value=produkEl.value=totalEl.value="";
+  metodeEl.value="";
+  qrisBox.style.display="none";
+}
+
+function render(){
+  const tbody=document.querySelector("#laporan tbody");
+  tbody.innerHTML="";
+  data.forEach((d,i)=>{
+    tbody.innerHTML+=`
+    <tr>
+      <td>${i+1}</td>
+      <td>${d.nama}</td>
+      <td>${d.produk}</td>
+      <td>Rp ${d.total.toLocaleString()}</td>
+      <td>${d.metode}</td>
+      <td>${new Date(d.tanggal).toLocaleDateString()}</td>
+    </tr>`;
+  });
+  rekap();
+}
+
+function rekap(){
+  const now=new Date();
+  let minggu=0,bulan=0;
+  data.forEach(d=>{
+    const t=new Date(d.tanggal);
+    if((now-t)/86400000<=7) minggu+=d.total;
+    if(t.getMonth()==now.getMonth()) bulan+=d.total;
+  });
+  rekapEl.innerHTML=
+  `<b>Rekap</b><br>
+   Mingguan: Rp ${minggu.toLocaleString()}<br>
+   Bulanan: Rp ${bulan.toLocaleString()}`;
+}
+
+function downloadPDF(){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF();
+  doc.text("Laporan Kas Kelas",105,15,{align:"center"});
+  doc.autoTable({html:"#laporan",startY:25});
+  doc.save("kas_kelas.pdf");
+}
+
+const namaEl=nama;
+const waEl=wa;
+const produkEl=produk;
+const totalEl=total;
+const metodeEl=metode;
+const qrisBox=document.getElementById("qrisBox");
+const rekapEl=rekap;
+
+render();
+</script>
+</body>
+</html>
